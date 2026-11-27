@@ -11,6 +11,7 @@ const TURN_MS = 30000;
 
 const players = new Map();
 const clients = new Set();
+const holdem = require("./holdem")(players, broadcast, crypto);
 
 function makeId() { return crypto.randomBytes(6).toString("hex"); }
 
@@ -164,7 +165,7 @@ function bjState(forId) {
 function broadcast() {
   for (const client of clients) {
     const p = players.get(client.id);
-    const data = { you: p ? { name: p.name, chips: p.chips } : null, bj: bjState(client.id) };
+    const data = { you: p ? { name: p.name, chips: p.chips } : null, bj: bjState(client.id), he: holdem.state(client.id) };
     client.res.write("data: " + JSON.stringify(data) + "\n\n");
   }
 }
@@ -237,6 +238,8 @@ const server = http.createServer(async (req, res) => {
     else error = startRound();
   } else if (url.pathname === "/bj/act") {
     error = act(p, body.action);
+  } else if (url.pathname.startsWith("/he/")) {
+    error = holdem.handle(url.pathname, p, body);
   } else {
     return send(res, 404, { error: "not found" });
   }
